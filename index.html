@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gojo's Hollow Purple</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #000; width: 100vw; height: 100vh; overflow: hidden; font-family: 'Courier New', monospace; color: #fff; }
+  #video { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0.5; z-index: 1; }
+  #canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+  .ui { position: fixed; z-index: 10; pointer-events: none; }
+  .title-bar { top: 24px; left: 50%; transform: translateX(-50%); text-align: center; }
+  .title-bar h1 { font-size: 1.1rem; letter-spacing: 0.5em; text-transform: uppercase; color: rgba(180,80,255,0.9); text-shadow: 0 0 20px rgba(180,80,255,0.8); font-weight: normal; }
+  .title-bar p { font-size: 0.6rem; color: rgba(255,255,255,0.3); margin-top: 4px; letter-spacing: 0.2em; }
+  .status-box { bottom: 30px; left: 50%; transform: translateX(-50%); text-align: center; background: rgba(0,0,0,0.7); border: 1px solid rgba(180,80,255,0.4); padding: 12px 28px; border-radius: 4px; min-width: 340px; }
+  .status-text { font-size: 0.8rem; letter-spacing: 0.2em; color: rgba(180,80,255,0.9); text-transform: uppercase; }
+  .sub-text { font-size: 0.6rem; color: rgba(255,255,255,0.35); margin-top: 5px; letter-spacing: 0.1em; }
+  .charge-bar-wrap { top: 50%; right: 24px; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .charge-label { font-size: 0.5rem; letter-spacing: 0.15em; color: rgba(180,80,255,0.5); text-transform: uppercase; writing-mode: vertical-rl; }
+  .charge-bar-outer { width: 8px; height: 180px; background: rgba(255,255,255,0.05); border: 1px solid rgba(180,80,255,0.2); border-radius: 4px; overflow: hidden; display: flex; flex-direction: column-reverse; }
+  .charge-bar-inner { width: 100%; height: 0%; background: linear-gradient(180deg, #b450ff, #4400ff); transition: height 0.1s ease; box-shadow: 0 0 8px rgba(180,80,255,0.8); }
+  .debug-toggle { position: fixed; top: 80px; left: 16px; z-index: 15; pointer-events: all; background: rgba(0,0,0,0.7); border: 1px solid rgba(180,80,255,0.4); color: rgba(180,80,255,0.8); padding: 6px 14px; border-radius: 4px; font-family: 'Courier New', monospace; font-size: 0.65rem; letter-spacing: 0.15em; cursor: pointer; }
+  .debug-panel { top: 120px; left: 16px; background: rgba(0,0,0,0.75); border: 1px solid rgba(180,80,255,0.3); padding: 10px 14px; border-radius: 4px; font-size: 0.62rem; line-height: 1.9; color: rgba(255,255,255,0.6); min-width: 200px; }
+  .debug-panel span { color: rgba(180,80,255,0.9); }
+  #permScreen { position: fixed; inset: 0; background: #000; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+  .perm-title { font-size: 2rem; letter-spacing: 0.3em; color: rgba(180,80,255,0.9); text-shadow: 0 0 30px rgba(180,80,255,0.6); text-transform: uppercase; }
+  .perm-sub { font-size: 0.75rem; letter-spacing: 0.12em; color: rgba(255,255,255,0.4); text-align: center; max-width: 440px; line-height: 2; }
+  .perm-btn { background: transparent; border: 1px solid rgba(180,80,255,0.6); color: rgba(180,80,255,0.9); padding: 14px 40px; font-family: 'Courier New', monospace; font-size: 0.8rem; letter-spacing: 0.3em; text-transform: uppercase; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+  .perm-btn:hover { background: rgba(180,80,255,0.1); }
+  .loading-text { font-size: 0.68rem; letter-spacing: 0.2em; color: rgba(180,80,255,0.5); display: none; }
+  #flashOverlay { position: fixed; inset: 0; background: radial-gradient(circle at center, rgba(180,80,255,0.95) 0%, rgba(80,0,180,0.6) 40%, transparent 70%); z-index: 20; opacity: 0; pointer-events: none; transition: opacity 0.1s; }
+  #techniqueFlash { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 25; text-align: center; opacity: 0; pointer-events: none; }
+  #techniqueFlash .technique-name { font-size: clamp(2rem,6vw,4rem); letter-spacing: 0.2em; color: #fff; text-shadow: 0 0 20px rgba(180,80,255,1), 0 0 60px rgba(180,80,255,0.7); text-transform: uppercase; font-weight: bold; white-space: nowrap; }
+  #techniqueFlash .technique-sub { font-size: 0.85rem; letter-spacing: 0.5em; color: rgba(255,255,255,0.6); margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<div id="permScreen">
+  <div class="perm-title">⬡ Hollow Purple</div>
+  <div class="perm-sub">
+    Gojo Satoru's most powerful technique.<br><br>
+    🔵 Left hand = <b style="color:#4af">(Blue)</b><br>
+    🔴 Right hand = <b style="color:#f84">(Red)</b><br>
+    💜 Bring them together = <b style="color:#c060ff">Hollow Purple</b>
+  </div>
+  <button class="perm-btn" onclick="startApp()">▶ Activate Camera</button>
+  <div class="loading-text" id="loadingText">Loading...</div>
+</div>
+
+<video id="video" autoplay muted playsinline></video>
+<canvas id="canvas"></canvas>
+<div id="flashOverlay"></div>
+<div id="techniqueFlash">
+  <div class="technique-name">Hollow Purple</div>
+  <div class="technique-sub">虚式　紫</div>
+</div>
+
+<div class="ui title-bar">
+  <h1>⬡ Gojo Satoru</h1>
+  <p>🔵 Blue + 🔴 Red = 💜 Hollow Purple</p>
+</div>
+<div class="ui status-box">
+  <div class="status-text" id="statusText">Initializing...</div>
+  <div class="sub-text" id="subText">Raise both hands in front of the camera</div>
+</div>
+<div class="ui charge-bar-wrap">
+  <div class="charge-label">Cursed Energy</div>
+  <div class="charge-bar-outer">
+    <div class="charge-bar-inner" id="chargeBar"></div>
+  </div>
+</div>
+
+<button class="debug-toggle" id="debugToggle" style="display:none" onclick="toggleDebug()">DEBUG: ON</button>
+<div class="ui debug-panel" id="debugPanel" style="display:none;">
+  <div>Left hand: <span id="dbgLeft">—</span></div>
+  <div>Right hand: <span id="dbgRight">—</span></div>
+  <div>Distance: <span id="dbgDist">—</span></div>
+  <div>Trigger at: <span style="color:#ff6">~80px</span></div>
+  <div>Charge: <span id="dbgCharge">0%</span></div>
+  <div>FPS: <span id="dbgFps">—</span></div>
+  <div>Hands found: <span id="dbgCount">0</span></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.10.0/dist/tf-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.10.0/dist/tf-backend-webgl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/hand-pose-detection@2.0.1/dist/hand-pose-detection.js"></script>
+
+<script>
+let detector = null;
+const videoEl = document.getElementById('video');
+const canvas  = document.getElementById('canvas');
+const ctx     = canvas.getContext('2d');
+
+let leftHand = null, rightHand = null;
+let chargeLevel = 0;
+let isActivated = false, cooldown = false;
+let purpleOrbs = [], particles = [];
+let ringAge = 0;
+let audioCtx = null;
+let debugMode = true;
+let frameCount = 0, lastFpsTime = Date.now();
+
+const TRIGGER_DIST = 200;   // hands must be THIS close in pixels to fire
+const CHARGE_DIST  = 500;  // start charging within this distance
+
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+let blueHumNode=null, redHumNode=null, blueHumGain=null, redHumGain=null;
+
+function startHums() {
+  const ac = getAudio();
+  if (blueHumNode) return;
+  blueHumGain = ac.createGain(); blueHumGain.gain.value = 0; blueHumGain.connect(ac.destination);
+  blueHumNode = ac.createOscillator(); blueHumNode.type = 'sine'; blueHumNode.frequency.value = 220;
+  const bf = ac.createBiquadFilter(); bf.type='bandpass'; bf.frequency.value=440; bf.Q.value=2;
+  blueHumNode.connect(bf); bf.connect(blueHumGain); blueHumNode.start();
+
+  redHumGain = ac.createGain(); redHumGain.gain.value = 0; redHumGain.connect(ac.destination);
+  redHumNode = ac.createOscillator(); redHumNode.type = 'sawtooth'; redHumNode.frequency.value = 55;
+  const rf = ac.createBiquadFilter(); rf.type='lowpass'; rf.frequency.value=200;
+  redHumNode.connect(rf); rf.connect(redHumGain); redHumNode.start();
+}
+
+function setHumLevels(b, r) {
+  if (!blueHumGain||!redHumGain) return;
+  const now = getAudio().currentTime;
+  blueHumGain.gain.setTargetAtTime(b*0.12, now, 0.1);
+  redHumGain.gain.setTargetAtTime(r*0.12, now, 0.1);
+}
+
+function playHollowPurple() {
+  const ac = getAudio(), now = ac.currentTime;
+  setHumLevels(0,0);
+  [30,45,60].forEach((freq,i)=>{
+    const osc=ac.createOscillator(),g=ac.createGain();
+    osc.type='sawtooth'; osc.frequency.setValueAtTime(freq,now);
+    osc.frequency.exponentialRampToValueAtTime(freq*0.2,now+2.5);
+    g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.18,now+0.05+i*0.03);
+    g.gain.exponentialRampToValueAtTime(0.001,now+3);
+    osc.connect(g); g.connect(ac.destination); osc.start(now); osc.stop(now+3.5);
+  });
+  [330,440,550].forEach((freq,i)=>{
+    const osc=ac.createOscillator(),g=ac.createGain();
+    osc.type='sine'; osc.frequency.setValueAtTime(freq*1.5,now);
+    osc.frequency.exponentialRampToValueAtTime(freq*0.4,now+2);
+    g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.07,now+0.08);
+    g.gain.exponentialRampToValueAtTime(0.001,now+2.5);
+    osc.connect(g); g.connect(ac.destination); osc.start(now+i*0.02); osc.stop(now+3);
+  });
+  const bufSize=ac.sampleRate*0.6, buf=ac.createBuffer(1,bufSize,ac.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1)*Math.exp(-i/(bufSize*0.08));
+  const src=ac.createBufferSource(),filt=ac.createBiquadFilter(),gn=ac.createGain();
+  filt.type='bandpass'; filt.frequency.value=500; filt.Q.value=0.8;
+  gn.gain.setValueAtTime(0.5,now); gn.gain.exponentialRampToValueAtTime(0.001,now+0.6);
+  src.buffer=buf; src.connect(filt); filt.connect(gn); gn.connect(ac.destination); src.start(now);
+}
+
+async function startApp() {
+  document.getElementById('loadingText').style.display='block';
+  document.getElementById('loadingText').textContent='Starting camera...';
+  document.querySelector('.perm-btn').style.display='none';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
+    videoEl.srcObject=stream;
+    await new Promise(r=>videoEl.onloadedmetadata=r);
+    videoEl.play();
+    document.getElementById('loadingText').textContent='Loading hand AI... (10–20 sec)';
+    detector = await handPoseDetection.createDetector(
+      handPoseDetection.SupportedModels.MediaPipeHands,{
+        runtime:'mediapipe',
+        solutionPath:'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915',
+        modelType:'lite', maxHands:2,
+      }
+    );
+    document.getElementById('permScreen').style.display='none';
+    document.getElementById('debugToggle').style.display='block';
+    document.getElementById('debugPanel').style.display='block';
+    setStatus('Raise both hands ✋✋');
+    resizeCanvas();
+    window.addEventListener('resize',resizeCanvas);
+    loop();
+  } catch(err) {
+    document.getElementById('loadingText').textContent='Error: '+err.message;
+  }
+}
+
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+
+function toggleDebug(){
+  debugMode=!debugMode;
+  document.getElementById('debugPanel').style.display=debugMode?'block':'none';
+  document.getElementById('debugToggle').textContent='DEBUG: '+(debugMode?'ON':'OFF');
+}
+
+async function loop(){
+  await detectHands();
+  drawEffects();
+  frameCount++;
+  if(Date.now()-lastFpsTime>1000){
+    document.getElementById('dbgFps').textContent=frameCount;
+    frameCount=0;lastFpsTime=Date.now();
+  }
+  requestAnimationFrame(loop);
+}
+
+async function detectHands(){
+  if(!detector||videoEl.readyState<2)return;
+  let hands=[];
+  try{hands=await detector.estimateHands(videoEl,{flipHorizontal:true});}
+  catch(e){return;}
+  document.getElementById('dbgCount').textContent=hands.length;
+  leftHand=null;rightHand=null;
+  if(hands.length===1){leftHand=hands[0];}
+  else if(hands.length>=2){
+    const s=[...hands].sort((a,b)=>getHandCenter(a).x-getHandCenter(b).x);
+    leftHand=s[0];rightHand=s[1];
+  }
+  updateDebug();updateCharge();
+}
+
+function getHandCenter(hand){
+  const kp=hand.keypoints;
+  return{x:(kp[0].x+kp[9].x)/2,y:(kp[0].y+kp[9].y)/2};
+}
+
+function updateDebug(){
+  const W=window.innerWidth,H=window.innerHeight,vW=videoEl.videoWidth||640,vH=videoEl.videoHeight||480;
+  if(leftHand){const c=getHandCenter(leftHand);document.getElementById('dbgLeft').textContent=Math.round(c.x/vW*W)+', '+Math.round(c.y/vH*H);}
+  else document.getElementById('dbgLeft').textContent='not detected';
+  if(rightHand){const c=getHandCenter(rightHand);document.getElementById('dbgRight').textContent=Math.round(c.x/vW*W)+', '+Math.round(c.y/vH*H);}
+  else document.getElementById('dbgRight').textContent='not detected';
+}
+
+function updateCharge(){
+  if(isActivated||cooldown)return;
+  if(!leftHand&&!rightHand){
+    chargeLevel=Math.max(0,chargeLevel-0.04);
+    setHumLevels(0,0);
+    setStatus('✋ Show both hands to camera');
+    document.getElementById('subText').textContent='Open palms facing screen';
+    updateChargeUI();document.getElementById('dbgDist').textContent='—';return;
+  }
+  if(!leftHand||!rightHand){
+    chargeLevel=Math.max(0,chargeLevel-0.03);
+    setHumLevels(leftHand?0.4:0,rightHand?0.4:0);
+    setStatus(leftHand?'🔵 Blue ready — show Red hand!':'🔴 Red ready — show Blue hand!');
+    document.getElementById('subText').textContent='Need BOTH hands visible';
+    updateChargeUI();return;
+  }
+  startHums();
+  const W=window.innerWidth,H=window.innerHeight,vW=videoEl.videoWidth||640,vH=videoEl.videoHeight||480;
+  const lc=getHandCenter(leftHand),rc=getHandCenter(rightHand);
+  const lx=lc.x/vW*W,ly=lc.y/vH*H,rx=rc.x/vW*W,ry=rc.y/vH*H;
+  const dist=Math.hypot(rx-lx,ry-ly);
+  document.getElementById('dbgDist').textContent=Math.round(dist)+'px';
+  const closeness=Math.max(0,1-dist/CHARGE_DIST);
+  if(dist<=CHARGE_DIST){
+    chargeLevel=Math.min(1,chargeLevel+closeness*0.025);
+    setHumLevels(0.3+closeness*0.7,0.3+closeness*0.7);
+    setStatus(dist<TRIGGER_DIST?'⚡ ALMOST — TOUCH HANDS!':'Charging... '+Math.round(chargeLevel*100)+'%');
+    document.getElementById('subText').textContent='Keep moving hands closer ← →';
+  }else{
+    chargeLevel=Math.max(0,chargeLevel-0.015);
+    setHumLevels(0.15,0.15);
+    setStatus('🔵 Blue  +  🔴 Red  →  bring closer');
+    document.getElementById('subText').textContent='Move hands toward each other';
+  }
+  updateChargeUI();
+  // STRICT: must be very close AND charged to 85%+
+  if(dist<=TRIGGER_DIST&&chargeLevel>=0.60){
+    activateHollowPurple(lx+(rx-lx)/2,ly+(ry-ly)/2);
+  }
+}
+
+function updateChargeUI(){
+  document.getElementById('chargeBar').style.height=(chargeLevel*100)+'%';
+  document.getElementById('dbgCharge').textContent=Math.round(chargeLevel*100)+'%';
+}
+
+function activateHollowPurple(cx,cy){
+  if(isActivated)return;
+  isActivated=true;chargeLevel=0;ringAge=0;
+  updateChargeUI();setHumLevels(0,0);
+  getAudio();playHollowPurple();
+  for(let i=0;i<160;i++){
+    const angle=Math.random()*Math.PI*2,speed=3+Math.random()*12;
+    const colors=['purple','purple','blue','red','white'];
+    purpleOrbs.push({x:cx,y:cy,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,r:3+Math.random()*20,life:1,decay:0.006+Math.random()*0.01,color:colors[Math.floor(Math.random()*colors.length)]});
+  }
+  const flash=document.getElementById('flashOverlay');
+  flash.style.opacity='1';setTimeout(()=>flash.style.opacity='0',600);
+  const tf=document.getElementById('techniqueFlash');
+  tf.style.transition='opacity 0.1s';tf.style.opacity='1';
+  setTimeout(()=>{tf.style.transition='opacity 1.5s';tf.style.opacity='0';},2200);
+  setStatus('⬡ HOLLOW PURPLE ⬡');
+  document.getElementById('subText').textContent='虚式　紫  ·  Gojo Satoru';
+  cooldown=true;
+  setTimeout(()=>{isActivated=false;cooldown=false;purpleOrbs=[];setStatus('Raise both hands ✋✋');document.getElementById('subText').textContent='Bring both hands together to unleash';},5000);
+}
+
+function drawEffects(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const W=canvas.width,H=canvas.height,vW=videoEl.videoWidth||640,vH=videoEl.videoHeight||480;
+
+  if(debugMode){
+    [leftHand,rightHand].forEach((hand,hi)=>{
+      if(!hand)return;
+      hand.keypoints.forEach(kp=>{
+        if(isNaN(kp.x)||isNaN(kp.y))return;
+        ctx.beginPath();ctx.arc(kp.x/vW*W,kp.y/vH*H,4,0,Math.PI*2);
+        ctx.fillStyle=hi===0?'rgba(0,180,255,0.7)':'rgba(255,80,0,0.7)';ctx.fill();
+      });
+    });
+  }
+
+  if(!isActivated) drawHandOrbs(vW,vH,W,H);
+
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.life-=p.decay;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=p.color||'rgba(180,80,255,'+p.life*0.8+')';
+    ctx.shadowColor=p.shadowColor||'rgba(180,80,255,0.5)';ctx.shadowBlur=6;ctx.fill();
+  });
+  ctx.shadowBlur=0;
+
+  purpleOrbs=purpleOrbs.filter(o=>o.life>0);
+  purpleOrbs.forEach(o=>{
+    o.x+=o.vx;o.y+=o.vy;o.vx*=0.96;o.vy*=0.96;o.life-=o.decay;
+    const col=o.color==='purple'?`rgba(180,80,255,${o.life})`:o.color==='blue'?`rgba(60,160,255,${o.life})`:o.color==='red'?`rgba(255,60,20,${o.life})`:`rgba(255,255,255,${o.life*0.8})`;
+    ctx.beginPath();ctx.arc(o.x,o.y,o.r*o.life,0,Math.PI*2);
+    ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=o.r*2;ctx.fill();
+  });
+  ctx.shadowBlur=0;
+
+  if(isActivated)drawHollowPurpleRing();
+}
+
+function drawHandOrbs(vW,vH,W,H){
+  let lx=null,ly=null,rx=null,ry=null;
+  if(leftHand){const c=getHandCenter(leftHand);lx=c.x/vW*W;ly=c.y/vH*H;}
+  if(rightHand){const c=getHandCenter(rightHand);rx=c.x/vW*W;ry=c.y/vH*H;}
+  const dist=(lx!==null&&rx!==null)?Math.hypot(rx-lx,ry-ly):Infinity;
+  const mergeRatio=Math.max(0,1-dist/CHARGE_DIST);
+  const t=Date.now()/1000;
+
+  // Blue orb — left hand
+  if(lx!==null){
+    const size=30+chargeLevel*35+Math.sin(t*4)*5;
+    drawOrb(lx,ly,size,`rgba(20,140,255,${1-mergeRatio*0.6})`,`rgba(100,200,255,${(1-mergeRatio*0.6)*0.6})`,'0,160,255');
+    if(Math.random()<0.3+mergeRatio*0.3){
+      const a=Math.random()*Math.PI*2,sp=1+Math.random()*2;
+      particles.push({x:lx+Math.cos(a)*size*0.5,y:ly+Math.sin(a)*size*0.5,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-0.5,r:1.5+Math.random()*3,life:1,decay:0.025+Math.random()*0.02,color:'rgba(60,160,255,1)',shadowColor:'rgba(0,160,255,0.6)'});
+    }
+  }
+
+  // Red orb — right hand
+  if(rx!==null){
+    const size=30+chargeLevel*35+Math.sin(t*4+Math.PI)*5;
+    drawOrb(rx,ry,size,`rgba(255,50,20,${1-mergeRatio*0.6})`,`rgba(255,160,60,${(1-mergeRatio*0.6)*0.6})`,'255,80,0');
+    if(Math.random()<0.3+mergeRatio*0.3){
+      const a=Math.random()*Math.PI*2,sp=1+Math.random()*2;
+      particles.push({x:rx+Math.cos(a)*size*0.5,y:ry+Math.sin(a)*size*0.5,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-0.5,r:1.5+Math.random()*3,life:1,decay:0.025+Math.random()*0.02,color:'rgba(255,80,0,1)',shadowColor:'rgba(255,60,0,0.6)'});
+    }
+  }
+
+  // Beam between hands
+  if(lx!==null&&rx!==null&&chargeLevel>0.05){
+    const grad=ctx.createLinearGradient(lx,ly,rx,ry);
+    grad.addColorStop(0,`rgba(0,160,255,${chargeLevel*0.9})`);
+    grad.addColorStop(0.5,`rgba(180,80,255,${chargeLevel})`);
+    grad.addColorStop(1,`rgba(255,60,0,${chargeLevel*0.9})`);
+    ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(rx,ry);
+    ctx.strokeStyle=grad;ctx.lineWidth=1.5+chargeLevel*6;
+    ctx.shadowColor='rgba(180,80,255,0.8)';ctx.shadowBlur=16*chargeLevel;
+    ctx.stroke();ctx.shadowBlur=0;
+
+    // Purple merge orb in middle — only when close
+    if(mergeRatio>0.15){
+      const mx=lx+(rx-lx)/2,my=ly+(ry-ly)/2;
+      drawOrb(mx,my,mergeRatio*60+chargeLevel*30,`rgba(180,80,255,${mergeRatio*0.9})`,`rgba(220,140,255,${mergeRatio*0.5})`,'180,80,255');
+      if(Math.random()<mergeRatio*0.6){
+        const a=Math.random()*Math.PI*2,sp=2+Math.random()*4;
+        particles.push({x:mx,y:my,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:2+Math.random()*4,life:1,decay:0.03+Math.random()*0.02,color:'rgba(200,100,255,1)',shadowColor:'rgba(180,80,255,0.7)'});
+      }
+    }
+  }
+}
+
+function drawOrb(x,y,size,innerColor,outerColor,shadowRGB){
+  const pulse=0.9+Math.sin(Date.now()/120)*0.1,r=size*pulse;
+  const g=ctx.createRadialGradient(x,y,0,x,y,r*1.8);
+  g.addColorStop(0,'rgba(255,255,255,0.9)');
+  g.addColorStop(0.2,innerColor);g.addColorStop(0.6,outerColor);g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath();ctx.arc(x,y,r*1.8,0,Math.PI*2);ctx.fillStyle=g;
+  ctx.shadowColor=`rgba(${shadowRGB},0.9)`;ctx.shadowBlur=r*1.2;ctx.fill();ctx.shadowBlur=0;
+}
+
+function drawHollowPurpleRing(){
+  ringAge+=0.02;
+  const W=canvas.width,H=canvas.height;
+  const r=ringAge*Math.hypot(W,H)*0.75,alpha=Math.max(0,1-ringAge*1.0);
+  ctx.beginPath();ctx.arc(W/2,H/2,r,0,Math.PI*2);
+  ctx.strokeStyle=`rgba(180,80,255,${alpha})`;ctx.lineWidth=10*(1-ringAge*0.7);
+  ctx.shadowColor='rgba(180,80,255,1)';ctx.shadowBlur=50;ctx.stroke();ctx.shadowBlur=0;
+  if(ringAge>0.1){
+    const r2=(ringAge-0.1)*Math.hypot(W,H)*0.75,alpha2=Math.max(0,0.6-ringAge*0.9);
+    ctx.beginPath();ctx.arc(W/2,H/2,r2,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(255,255,255,${alpha2})`;ctx.lineWidth=4;
+    ctx.shadowBlur=20;ctx.shadowColor='#fff';ctx.stroke();ctx.shadowBlur=0;
+  }
+  if(ringAge<0.4){
+    const cR=(0.4-ringAge)*250;
+    const g=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,cR);
+    g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.2,'rgba(220,140,255,0.9)');
+    g.addColorStop(0.6,'rgba(180,80,255,0.5)');g.addColorStop(1,'rgba(80,0,180,0)');
+    ctx.beginPath();ctx.arc(W/2,H/2,cR,0,Math.PI*2);ctx.fillStyle=g;ctx.fill();
+  }
+}
+
+function setStatus(msg){document.getElementById('statusText').textContent=msg;}
+</script>
+</body>
+</html>
